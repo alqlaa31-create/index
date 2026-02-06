@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تحدي اليد الموسيقي</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            color: white;
+            text-align: center;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 30px;
+            border-radius: 25px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.1);
+            width: 90%;
+            max-width: 450px;
+            position: relative;
+        }
+        .hidden { display: none; }
+        
+        /* أزرار الصوت */
+        #mute-btn {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 5px 10px;
+            border-radius: 10px;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 18px;
+            cursor: pointer;
+            border: none;
+            border-radius: 12px;
+            background: #4ecca3;
+            color: #1a1a2e;
+            transition: 0.3s;
+            margin: 8px;
+            font-weight: bold;
+        }
+        button:hover { transform: scale(1.05); filter: brightness(1.1); }
+        .level-btns button { width: 100%; margin: 10px 0; }
+        .easy { background: #4ecca3; }
+        .medium { background: #ff9800; color: white; }
+        .hard { background: #e94560; color: white; }
+        
+        .choices button { font-size: 40px; padding: 15px; background: white; }
+        .hand-icon { font-size: 70px; margin: 10px 0; transition: transform 0.2s; }
+        .score { font-size: 24px; color: #4ecca3; margin-bottom: 10px; }
+        .result-text { font-size: 28px; font-weight: bold; height: 40px; margin: 15px 0; }
+        .win { color: #4ecca3; }
+        .loss { color: #e94560; }
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="click-sound">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="win-sound">
+        <source src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="container">
+        <button id="mute-btn" onclick="toggleMute()">🔊</button>
+
+        <div id="welcome-screen">
+            <h1>أهلاً بك! 👋</h1>
+            <p>لعبة تحدي اليد الموسيقية</p>
+            <button onclick="playSound('click-sound'); showLevels()" style="width:100%">هيا بنا نلعب</button>
+        </div>
+
+        <div id="level-screen" class="hidden">
+            <h3>اختر مستوى الصعوبة:</h3>
+            <div class="level-btns">
+                <button class="easy" onclick="playSound('click-sound'); startGame('easy')">سهل</button>
+                <button class="medium" onclick="playSound('click-sound'); startGame('medium')">متوسط</button>
+                <button class="hard" onclick="playSound('click-sound'); startGame('hard')">صعب</button>
+            </div>
+        </div>
+
+        <div id="game-screen" class="hidden">
+            <div class="score">
+                أنت: <span id="player-score">0</span> | الكمبيوتر: <span id="cpu-score">0</span>
+            </div>
+
+            <div style="display: flex; justify-content: space-around; align-items: center;">
+                <div>
+                    <div id="player-view" class="hand-icon">❓</div>
+                    <small>يدك</small>
+                </div>
+                <div style="font-weight: bold; color: #ff9800;">VS</div>
+                <div>
+                    <div id="cpu-view" class="hand-icon">❓</div>
+                    <small>الكمبيوتر</small>
+                </div>
+            </div>
+
+            <div class="result-text" id="round-result"></div>
+            
+            <div class="choices">
+                <button onclick="play('حجرة', '✊')">✊</button>
+                <button onclick="play('ورقة', '✋')">✋</button>
+                <button onclick="play('مقص', '✌️')">✌️</button>
+            </div>
+        </div>
+
+        <div id="win-screen" class="hidden">
+            <h1 style="font-size: 60px;">🏆</h1>
+            <h2 class="win">أنت فائز في المسابقة!</h2>
+            <button onclick="playSound('click-sound'); resetToWelcome()">التالي</button>
+        </div>
+
+        <div id="loss-screen" class="hidden">
+            <h1 style="font-size: 60px;">💀</h1>
+            <h2 class="loss">أنت خاسر في المسابقة!</h2>
+            <button onclick="playSound('click-sound'); resetToWelcome()">التالي</button>
+        </div>
+    </div>
+
+    <script>
+        let playerScore = 0;
+        let cpuScore = 0;
+        let gameLevel = 'easy';
+        let playerHistory = [];
+        let isMuted = false;
+
+        const bgMusic = document.getElementById('bg-music');
+        const emojis = { 'حجرة': '✊', 'ورقة': '✋', 'مقص': '✌️' };
+        const winMap = { 'حجرة': 'مقص', 'ورقة': 'حجرة', 'مقص': 'ورقة' };
+
+        function playSound(id) {
+            if (!isMuted) {
+                const s = document.getElementById(id);
+                s.currentTime = 0;
+                s.play().catch(e => console.log("Audio play deferred"));
+            }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            bgMusic.muted = isMuted;
+            document.getElementById('mute-btn').innerText = isMuted ? "🔇" : "🔊";
+        }
+
+        function showLevels() {
+            // تشغيل الموسيقى عند أول تفاعل للمستخدم
+            bgMusic.play().catch(e => console.log("Music needs interaction"));
+            bgMusic.volume = 0.3;
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('level-screen').classList.remove('hidden');
+        }
+
+        function startGame(level) {
+            gameLevel = level;
+            playerScore = 0;
+            cpuScore = 0;
+            playerHistory = [];
+            document.getElementById('level-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            updateScoreDisplay();
+        }
+
+        function play(playerChoice, playerEmoji) {
+            playSound('click-sound'); // صوت الضغطة
+            playerHistory.push(playerChoice);
+            
+            const choices = ['حجرة', 'ورقة', 'مقص'];
+            let cpuChoice = choices[Math.floor(Math.random() * 3)];
+
+            // ذكاء اصطناعي بسيط للمستوى الصعب
+            if (gameLevel === 'hard' && playerHistory.length > 2) {
+                const mostMove = playerHistory.sort((a,b) =>
+                    playerHistory.filter(v => v===a).length - playerHistory.filter(v => v===b).length
+                ).pop();
+                cpuChoice = Object.keys(winMap).find(key => winMap[key] === mostMove);
+            }
+
+            document.getElementById('player-view').innerText = playerEmoji;
+            document.getElementById('cpu-view').innerText = emojis[cpuChoice];
+
+            const resDiv = document.getElementById('round-result');
+            if (playerChoice === cpuChoice) {
+                resDiv.innerText = "تعادل! 🤝"; resDiv.className = "result-text";
+            } else if (winMap[playerChoice] === cpuChoice) {
+                playerScore++;
+                resDiv.innerText = "Winner! 🎉"; resDiv.className = "result-text win";
+            } else {
+                cpuScore++;
+                resDiv.innerText = "Lossing! ❌"; resDiv.className = "result-text loss";
+            }
+
+            updateScoreDisplay();
+            
+            if (playerScore === 10) {
+                playSound('win-sound');
+                setTimeout(() => showEndScreen('win-screen'), 500);
+            } else if (cpuScore === 10) {
+                setTimeout(() => showEndScreen('loss-screen'), 500);
+            }
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('player-score').innerText = playerScore;
+            document.getElementById('cpu-score').innerText = cpuScore;
+        }
+
+        function showEndScreen(id) {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function resetToWelcome() {
+            document.querySelectorAll('.container > div').forEach(div => div.classList.add('hidden'));
+            document.getElementById('welcome-screen').classList.remove('hidden');
+            document.getElementById('round-result').innerText = "";
+            document.getElementById('player-view').innerText = "❓";
+            document.getElementById('cpu-view').innerText = "❓";
+        }
+    </script>
+</body>
+</html>
